@@ -1,7 +1,7 @@
 {
-  "name": "Ledger 账目管理",
-  "short_name": "Ledger",
-  "description": "一个保存在手机本地的简洁账目管理工具。",
+  "name": "收款登记",
+  "short_name": "收款登记",
+  "description": "一个保存在手机本地的简洁收款登记工具。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

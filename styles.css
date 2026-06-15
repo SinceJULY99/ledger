@@ -231,7 +231,7 @@ h3 {
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -324,7 +324,7 @@ textarea:focus {
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 760px;
+  min-width: 680px;
 }
 
 th,
@@ -446,6 +446,10 @@ td {
   grid-template-columns: 1fr 1.2fr;
   gap: 16px;
   padding: 18px;
+}
+
+.summary-layout-single {
+  grid-template-columns: 1fr;
 }
 
 .category-list,

@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101215" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Ledger" />
+    <meta name="apple-mobile-web-app-title" content="收款登记" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Ledger | 账目管理</title>
+    <title>收款登记</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./assets/icon-192.png" />
     <link rel="stylesheet" href="./styles.css" />
@@ -16,16 +16,16 @@
     <main class="app-shell">
       <aside class="sidebar">
         <div class="brand">
-          <div class="brand-mark">L</div>
+          <div class="brand-mark">收</div>
           <div>
-            <p>Ledger</p>
-            <span>账目管理</span>
+            <p>收款登记</p>
+            <span>本地记录</span>
           </div>
         </div>
 
         <nav class="nav-list" aria-label="主导航">
-          <button class="nav-item active" type="button" data-view="records">账目</button>
-          <button class="nav-item" type="button" data-view="people">人员</button>
+          <button class="nav-item active" type="button" data-view="records">登记</button>
+          <button class="nav-item" type="button" data-view="people">名单</button>
           <button class="nav-item" type="button" data-view="summary">统计</button>
         </nav>
 
@@ -38,60 +38,49 @@
       <section class="workspace">
         <header class="topbar">
           <div>
-            <p class="eyebrow">Personal Ledger</p>
-            <h1>账目记录</h1>
+            <p class="eyebrow">Local Register</p>
+            <h1>收款登记</h1>
           </div>
           <div class="topbar-actions">
-            <button class="ghost-button" id="exportData" type="button">导出</button>
+            <button class="ghost-button" id="exportData" type="button">导出备份</button>
+            <button class="ghost-button" id="exportCsv" type="button">导出表格</button>
             <label class="ghost-button import-button">
               导入
               <input id="importData" type="file" accept="application/json,.json" />
             </label>
             <button class="primary-button" id="openCreate" type="button">
               <span>+</span>
-              新增账目
+              新增登记
             </button>
           </div>
         </header>
 
-        <section class="metric-grid" aria-label="账目概览">
+        <section class="metric-grid" aria-label="登记概览">
           <article class="metric">
-            <span>总余额</span>
-            <strong id="totalBalance">¥0.00</strong>
-            <small>收入减支出后的金额</small>
+            <span>总金额</span>
+            <strong id="totalAmount">¥0.00</strong>
+            <small>已登记金额合计</small>
           </article>
           <article class="metric">
-            <span>收入合计</span>
-            <strong id="incomeTotal">¥0.00</strong>
-            <small>已记录收入</small>
-          </article>
-          <article class="metric">
-            <span>支出合计</span>
-            <strong id="expenseTotal">¥0.00</strong>
-            <small>已记录支出</small>
-          </article>
-          <article class="metric">
-            <span>人员数量</span>
+            <span>登记人数</span>
             <strong id="personCount">0</strong>
-            <small>涉及的姓名</small>
+            <small>不同姓名数量</small>
+          </article>
+          <article class="metric">
+            <span>登记笔数</span>
+            <strong id="recordCount">0</strong>
+            <small>全部登记记录</small>
           </article>
         </section>
 
         <section class="panel view active" id="recordsView">
           <div class="panel-toolbar">
             <div>
-              <h2>账目明细</h2>
-              <p>保存姓名、金额、类型、日期和备注</p>
+              <h2>登记明细</h2>
+              <p>保存姓名、金额、日期和备注</p>
             </div>
             <div class="filters">
               <input id="searchInput" type="search" placeholder="搜索姓名或备注" />
-              <select id="typeFilter" aria-label="类型筛选">
-                <option value="all">全部类型</option>
-                <option value="income">收入</option>
-                <option value="expense">支出</option>
-                <option value="debt">欠款</option>
-                <option value="repayment">还款</option>
-              </select>
             </div>
           </div>
 
@@ -100,7 +89,6 @@
               <thead>
                 <tr>
                   <th>姓名</th>
-                  <th>类型</th>
                   <th>金额</th>
                   <th>日期</th>
                   <th>备注</th>
@@ -111,22 +99,22 @@
             </table>
           </div>
           <div class="empty-state" id="emptyRecords">
-            <h3>还没有账目</h3>
-            <p>点击右上角“新增账目”，先保存一条姓名和金额。</p>
+            <h3>还没有登记</h3>
+            <p>点击右上角“新增登记”，先保存一条姓名和金额。</p>
           </div>
         </section>
 
         <section class="panel view" id="peopleView">
           <div class="panel-toolbar">
             <div>
-              <h2>人员汇总</h2>
-              <p>按姓名自动汇总所有金额</p>
+              <h2>名单汇总</h2>
+              <p>按姓名自动汇总金额</p>
             </div>
           </div>
           <div class="person-grid" id="personGrid"></div>
           <div class="empty-state" id="emptyPeople">
-            <h3>暂无人员数据</h3>
-            <p>新增账目后，这里会自动显示每个人的累计金额。</p>
+            <h3>暂无名单数据</h3>
+            <p>新增登记后，这里会自动显示每个人的累计金额。</p>
           </div>
         </section>
 
@@ -134,11 +122,10 @@
           <div class="panel-toolbar">
             <div>
               <h2>统计概览</h2>
-              <p>查看分类金额和最近记录</p>
+              <p>查看最近登记记录</p>
             </div>
           </div>
-          <div class="summary-layout">
-            <div class="category-list" id="categoryList"></div>
+          <div class="summary-layout summary-layout-single">
             <div class="recent-list">
               <h3>最近记录</h3>
               <div id="recentRecords"></div>
@@ -152,8 +139,8 @@
       <form id="recordForm" method="dialog">
         <div class="dialog-header">
           <div>
-            <p class="eyebrow">Record</p>
-            <h2 id="dialogTitle">新增账目</h2>
+            <p class="eyebrow">Register</p>
+            <h2 id="dialogTitle">新增登记</h2>
           </div>
           <button class="icon-button" id="closeDialog" type="button" aria-label="关闭">×</button>
         </div>
@@ -168,16 +155,6 @@
         <label>
           金额
           <input id="amountInput" name="amount" type="number" step="0.01" placeholder="0.00" required />
-        </label>
-
-        <label>
-          类型
-          <select id="recordTypeInput" name="type" required>
-            <option value="income">收入</option>
-            <option value="expense">支出</option>
-            <option value="debt">欠款</option>
-            <option value="repayment">还款</option>
-          </select>
         </label>
 
         <label>

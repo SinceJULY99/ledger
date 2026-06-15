@@ -1,12 +1,5 @@
 const STORAGE_KEY = "ledger.records.v1";
 
-const typeMeta = {
-  income: { label: "收入", sign: 1 },
-  expense: { label: "支出", sign: -1 },
-  debt: { label: "欠款", sign: 1 },
-  repayment: { label: "还款", sign: -1 },
-};
-
 let records = loadRecords();
 
 const elements = {
@@ -18,6 +11,7 @@ const elements = {
   },
   openCreate: document.querySelector("#openCreate"),
   exportData: document.querySelector("#exportData"),
+  exportCsv: document.querySelector("#exportCsv"),
   importData: document.querySelector("#importData"),
   recordDialog: document.querySelector("#recordDialog"),
   recordForm: document.querySelector("#recordForm"),
@@ -27,58 +21,45 @@ const elements = {
   recordId: document.querySelector("#recordId"),
   nameInput: document.querySelector("#nameInput"),
   amountInput: document.querySelector("#amountInput"),
-  recordTypeInput: document.querySelector("#recordTypeInput"),
   dateInput: document.querySelector("#dateInput"),
   noteInput: document.querySelector("#noteInput"),
   recordRows: document.querySelector("#recordRows"),
   emptyRecords: document.querySelector("#emptyRecords"),
   emptyPeople: document.querySelector("#emptyPeople"),
   searchInput: document.querySelector("#searchInput"),
-  typeFilter: document.querySelector("#typeFilter"),
-  totalBalance: document.querySelector("#totalBalance"),
-  incomeTotal: document.querySelector("#incomeTotal"),
-  expenseTotal: document.querySelector("#expenseTotal"),
+  totalAmount: document.querySelector("#totalAmount"),
   personCount: document.querySelector("#personCount"),
+  recordCount: document.querySelector("#recordCount"),
   personGrid: document.querySelector("#personGrid"),
-  categoryList: document.querySelector("#categoryList"),
   recentRecords: document.querySelector("#recentRecords"),
   storageStatus: document.querySelector("#storageStatus"),
 };
 
 function loadRecords() {
   const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return seedRecords();
+  if (!raw) return [];
 
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsedRecords = Array.isArray(parsed) ? parsed : [];
+    return parsedRecords.map(normalizeRecord).filter(Boolean);
   } catch {
     return [];
   }
 }
 
-function seedRecords() {
-  const today = new Date().toISOString().slice(0, 10);
-  return [
-    {
-      id: crypto.randomUUID(),
-      name: "张三",
-      amount: 120,
-      type: "income",
-      date: today,
-      note: "示例收入",
-      createdAt: Date.now(),
-    },
-    {
-      id: crypto.randomUUID(),
-      name: "李四",
-      amount: 35.5,
-      type: "expense",
-      date: today,
-      note: "示例支出",
-      createdAt: Date.now() - 1000,
-    },
-  ];
+function normalizeRecord(record) {
+  if (!record || !record.name || !Number.isFinite(Number(record.amount))) return null;
+
+  return {
+    id: record.id || crypto.randomUUID(),
+    name: String(record.name).trim(),
+    amount: Math.abs(Number(record.amount)),
+    date: record.date || new Date().toISOString().slice(0, 10),
+    note: record.note || "",
+    createdAt: record.createdAt || Date.now(),
+    updatedAt: record.updatedAt,
+  };
 }
 
 function saveRecords() {
@@ -102,41 +83,23 @@ function money(value) {
   }).format(value);
 }
 
-function signedAmount(record) {
-  return record.amount * typeMeta[record.type].sign;
-}
-
-function currentFilters() {
-  return {
-    query: elements.searchInput.value.trim().toLowerCase(),
-    type: elements.typeFilter.value,
-  };
-}
-
 function filteredRecords() {
-  const { query, type } = currentFilters();
+  const query = elements.searchInput.value.trim().toLowerCase();
   return records
     .filter((record) => {
-      const matchesType = type === "all" || record.type === type;
       const haystack = `${record.name} ${record.note || ""}`.toLowerCase();
-      return matchesType && (!query || haystack.includes(query));
+      return !query || haystack.includes(query);
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 }
 
 function renderMetrics() {
-  const income = records
-    .filter((record) => record.type === "income" || record.type === "debt")
-    .reduce((sum, record) => sum + record.amount, 0);
-  const expense = records
-    .filter((record) => record.type === "expense" || record.type === "repayment")
-    .reduce((sum, record) => sum + record.amount, 0);
+  const total = records.reduce((sum, record) => sum + record.amount, 0);
   const people = new Set(records.map((record) => record.name.trim()).filter(Boolean));
 
-  elements.totalBalance.textContent = money(income - expense);
-  elements.incomeTotal.textContent = money(income);
-  elements.expenseTotal.textContent = money(expense);
+  elements.totalAmount.textContent = money(total);
   elements.personCount.textContent = people.size;
+  elements.recordCount.textContent = records.length;
 }
 
 function renderRecords() {
@@ -145,13 +108,10 @@ function renderRecords() {
 
   visibleRecords.forEach((record) => {
     const row = document.createElement("tr");
-    const amount = signedAmount(record);
-    const amountClass = amount < 0 ? "negative" : "positive";
 
     row.innerHTML = `
       <td data-label="姓名">${escapeHtml(record.name)}</td>
-      <td data-label="类型"><span class="tag">${typeMeta[record.type].label}</span></td>
-      <td data-label="金额" class="amount ${amountClass}">${money(amount)}</td>
+      <td data-label="金额" class="amount positive">${money(record.amount)}</td>
       <td data-label="日期">${record.date}</td>
       <td data-label="备注">${escapeHtml(record.note || "-")}</td>
       <td data-label="操作">
@@ -174,7 +134,7 @@ function renderPeople() {
     if (!key) return map;
 
     const current = map.get(key) || { name: key, total: 0, count: 0 };
-    current.total += signedAmount(record);
+    current.total += record.amount;
     current.count += 1;
     map.set(key, current);
     return map;
@@ -185,7 +145,6 @@ function renderPeople() {
 
   peopleList.forEach((person) => {
     const card = document.createElement("article");
-    const amountClass = person.total < 0 ? "negative" : "positive";
     card.className = "person-card";
     card.innerHTML = `
       <header>
@@ -195,7 +154,7 @@ function renderPeople() {
         </div>
         <span class="tag">累计</span>
       </header>
-      <strong class="amount ${amountClass}">${money(person.total)}</strong>
+      <strong class="amount positive">${money(person.total)}</strong>
     `;
     elements.personGrid.appendChild(card);
   });
@@ -204,31 +163,10 @@ function renderPeople() {
 }
 
 function renderSummary() {
-  const categories = Object.entries(typeMeta).map(([type, meta]) => {
-    const total = records
-      .filter((record) => record.type === type)
-      .reduce((sum, record) => sum + record.amount, 0);
-    return { type, label: meta.label, total };
-  });
-
-  elements.categoryList.innerHTML = categories
-    .map(
-      (category) => `
-        <div class="category-row">
-          <div>
-            <strong>${category.label}</strong>
-            <small>${category.type}</small>
-          </div>
-          <span class="amount">${money(category.total)}</span>
-        </div>
-      `,
-    )
-    .join("");
-
   const recent = records
     .slice()
     .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 5);
+    .slice(0, 10);
 
   elements.recentRecords.innerHTML =
     recent.length > 0
@@ -238,14 +176,14 @@ function renderSummary() {
               <div class="recent-row">
                 <div>
                   <strong>${escapeHtml(record.name)}</strong>
-                  <small>${record.date} · ${typeMeta[record.type].label}</small>
+                  <small>${record.date}${record.note ? ` · ${escapeHtml(record.note)}` : ""}</small>
                 </div>
-                <span class="amount ${signedAmount(record) < 0 ? "negative" : "positive"}">${money(signedAmount(record))}</span>
+                <span class="amount positive">${money(record.amount)}</span>
               </div>
             `,
           )
           .join("")
-      : '<div class="empty-state visible"><h3>暂无记录</h3><p>新增账目后，这里会显示最近 5 条。</p></div>';
+      : '<div class="empty-state visible"><h3>暂无记录</h3><p>新增登记后，这里会显示最近记录。</p></div>';
 }
 
 function renderAll() {
@@ -257,11 +195,10 @@ function renderAll() {
 
 function openRecordDialog(record) {
   const isEditing = Boolean(record);
-  elements.dialogTitle.textContent = isEditing ? "编辑账目" : "新增账目";
+  elements.dialogTitle.textContent = isEditing ? "编辑登记" : "新增登记";
   elements.recordId.value = record?.id || "";
   elements.nameInput.value = record?.name || "";
   elements.amountInput.value = record?.amount || "";
-  elements.recordTypeInput.value = record?.type || "income";
   elements.dateInput.value = record?.date || new Date().toISOString().slice(0, 10);
   elements.noteInput.value = record?.note || "";
   elements.recordDialog.showModal();
@@ -278,8 +215,8 @@ function upsertRecord(event) {
 
   const id = elements.recordId.value;
   const amount = Number(elements.amountInput.value);
-  if (!Number.isFinite(amount) || amount < 0) {
-    elements.amountInput.setCustomValidity("金额必须是大于或等于 0 的数字");
+  if (!Number.isFinite(amount) || amount <= 0) {
+    elements.amountInput.setCustomValidity("金额必须是大于 0 的数字");
     elements.amountInput.reportValidity();
     return;
   }
@@ -288,7 +225,6 @@ function upsertRecord(event) {
   const payload = {
     name: elements.nameInput.value.trim(),
     amount,
-    type: elements.recordTypeInput.value,
     date: elements.dateInput.value,
     note: elements.noteInput.value.trim(),
   };
@@ -317,7 +253,7 @@ function deleteRecord(id) {
   const record = records.find((item) => item.id === id);
   if (!record) return;
 
-  const confirmed = window.confirm(`确认删除 ${record.name} 的这条账目吗？`);
+  const confirmed = window.confirm(`确认删除 ${record.name} 的这条登记吗？`);
   if (!confirmed) return;
 
   records = records.filter((item) => item.id !== id);
@@ -327,22 +263,32 @@ function deleteRecord(id) {
 
 function exportRecords() {
   const payload = {
-    app: "ledger",
-    version: 1,
+    app: "receipt-register",
+    version: 2,
     exportedAt: new Date().toISOString(),
     records,
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `ledger-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  downloadFile(
+    `receipt-register-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    "application/json",
+    JSON.stringify(payload, null, 2),
+  );
+}
+
+function exportCsv() {
+  const rows = [
+    ["姓名", "金额", "日期", "备注"],
+    ...records
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+      .map((record) => [record.name, record.amount.toFixed(2), record.date, record.note || ""]),
+  ];
+  const csv = rows.map((row) => row.map(csvCell).join(",")).join("\n");
+  downloadFile(
+    `receipt-register-${new Date().toISOString().slice(0, 10)}.csv`,
+    "text/csv;charset=utf-8",
+    `\uFEFF${csv}`,
+  );
 }
 
 function importRecords(event) {
@@ -358,30 +304,35 @@ function importRecords(event) {
         throw new Error("Invalid backup");
       }
 
-      const confirmed = window.confirm("导入会覆盖当前手机里的账目数据，确认继续吗？");
+      const confirmed = window.confirm("导入会覆盖当前手机里的登记数据，确认继续吗？");
       if (!confirmed) return;
 
-      records = importedRecords
-        .filter((record) => record.name && Number.isFinite(Number(record.amount)))
-        .map((record) => ({
-          id: record.id || crypto.randomUUID(),
-          name: String(record.name).trim(),
-          amount: Number(record.amount),
-          type: typeMeta[record.type] ? record.type : "income",
-          date: record.date || new Date().toISOString().slice(0, 10),
-          note: record.note || "",
-          createdAt: record.createdAt || Date.now(),
-          updatedAt: record.updatedAt,
-        }));
+      records = importedRecords.map(normalizeRecord).filter(Boolean);
       saveRecords();
       renderAll();
     } catch {
-      window.alert("导入失败，请选择之前导出的 ledger 备份文件。");
+      window.alert("导入失败，请选择之前导出的备份文件。");
     } finally {
       elements.importData.value = "";
     }
   });
   reader.readAsText(file);
+}
+
+function downloadFile(filename, type, content) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(value) {
+  return `"${String(value).replaceAll('"', '""')}"`;
 }
 
 function switchView(viewName) {
@@ -412,9 +363,9 @@ elements.closeDialog.addEventListener("click", closeRecordDialog);
 elements.cancelDialog.addEventListener("click", closeRecordDialog);
 elements.recordForm.addEventListener("submit", upsertRecord);
 elements.exportData.addEventListener("click", exportRecords);
+elements.exportCsv.addEventListener("click", exportCsv);
 elements.importData.addEventListener("change", importRecords);
 elements.searchInput.addEventListener("input", renderRecords);
-elements.typeFilter.addEventListener("change", renderRecords);
 
 elements.recordRows.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-action]");
